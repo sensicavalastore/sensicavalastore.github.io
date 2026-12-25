@@ -441,6 +441,15 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #ff92
   <p id="consultDescription"></p>
   <p class="price" id="consultPrice"></p>
   <p>As compras estão temporariamente pausadas.</p><button class="btn" id="criarPedidoReal" disabled hidden>Criar pedido</button><p id="statusPedidoReal" aria-live="polite"></p>
+  <div id="instrucaoPix" hidden>
+    <p>Pix manual: envie somente o valor exato e aguarde a confirmação da equipe.</p>
+    <p><strong>Valor:</strong> <span id="valorPix"></span></p>
+    <p><strong>Chave aleatória:</strong></p>
+    <p id="chavePixPedido" style="overflow-wrap:anywhere;user-select:all"></p>
+    <button type="button" id="copiarChavePix" class="btn">Copiar chave Pix</button>
+    <p id="copiarPixStatus" aria-live="polite"></p>
+    <p>Confira o titular mostrado no app do banco antes de transferir. Não faça outro pagamento se já pagou.</p>
+  </div>
   <a class="btn" href="https://discord.com/channels/1582216507453087816" target="_blank" rel="noopener noreferrer">Abrir Discord</a>
   <form method="dialog" style="margin-top:12px"><button class="btn outline">Fechar</button></form>
 </dialog>
@@ -784,6 +793,10 @@ function mostrarProdutos(snapshot) {
         ? formatarPreco(produto.promocao) + " (promocional; de " + formatarPreco(produto.preco) + ")"
         : formatarPreco(produto.preco);
       el("statusPedidoReal").textContent="";
+      el("instrucaoPix").hidden=true;
+      el("chavePixPedido").textContent="";
+      el("valorPix").textContent="";
+      el("copiarPixStatus").textContent="";
       const comprar=el("criarPedidoReal");
       comprar.disabled=false;
       comprar.onclick=async()=>{
@@ -796,7 +809,15 @@ function mostrarProdutos(snapshot) {
           const resposta=await fetch("https://sensi-cavala-bo-production.up.railway.app/api/pedidos",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({produtoId:documento.id}),signal:AbortSignal.timeout(15000)});
           if(!resposta.ok)throw Error("HTTP "+resposta.status);
           const pedido=await resposta.json();
-          el("statusPedidoReal").textContent="Pedido "+pedido.id+" | "+formatarPreco(pedido.valor_centavos/100)+" | Aguardando confirmação. Informe o número à equipe no Discord. Não envie dinheiro durante os testes.";
+          const pagamento=pedido.pagamento;
+          el("statusPedidoReal").textContent="Pedido "+pedido.id+" | "+formatarPreco(pedido.valor_centavos/100)+" | Aguardando confirmação. Informe o número à equipe no Discord.";
+          if(pagamento?.metodo==="pix_manual"&&typeof pagamento.chave==="string"&&/^[0-9a-f-]{36}$/i.test(pagamento.chave)&&pagamento.valor_centavos===pedido.valor_centavos){
+            el("valorPix").textContent=formatarPreco(pedido.valor_centavos/100);
+            el("chavePixPedido").textContent=pagamento.chave;
+            el("instrucaoPix").hidden=false;
+            el("copiarChavePix").onclick=async()=>{try{await navigator.clipboard.writeText(pagamento.chave);el("copiarPixStatus").textContent="Chave copiada.";}catch{el("copiarPixStatus").textContent="Selecione e copie a chave acima.";}};
+          }else{el("statusPedidoReal").textContent+=" Instruções de pagamento indisponíveis. Não envie dinheiro; procure o suporte.";}
+
         }catch(e){el("statusPedidoReal").textContent="Não foi possível criar pedido: "+e.message;comprar.disabled=false;}
       };
       el("consultBox").showModal();
