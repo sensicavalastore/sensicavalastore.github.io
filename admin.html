@@ -178,8 +178,10 @@ input, textarea, button { font-size:16px; min-height:44px; }
 
 <section class="card aba" id="pix" hidden>
 <h2>💳 Pagamentos Pix</h2>
-<p>Integração automática pendente.</p>
-<p>Os pagamentos deverão ser confirmados pelo provedor de pagamentos através de um servidor seguro.</p>
+<p class="status" id="pixConfigStatus" aria-live="polite">Consultando configuração do Pix...</p>
+<p>Confirmação manual: confira o recebimento no aplicativo do seu banco antes de aprovar o pedido. O PDF só será liberado após a aprovação.</p>
+<p>A chave fica configurada no servidor; não aparece no código do site. Nenhum pagamento será solicitado enquanto as vendas estiverem pausadas.</p>
+<button type="button" id="atualizarPix">VERIFICAR CONFIGURAÇÃO</button>
 </section>
 
 <section class="card aba" id="carteira" hidden>
@@ -394,8 +396,24 @@ document.querySelectorAll("[data-aba]").forEach(b => {
     document.querySelectorAll(".aba").forEach(a => {
       a.hidden = a.id !== b.dataset.aba;
     });
+    if(b.dataset.aba==="pix") carregarPixStatus();
   };
 });
+
+async function carregarPixStatus(){
+  if(!autorizado||!auth.currentUser)return;
+  const user=auth.currentUser,status=el("pixConfigStatus");
+  status.textContent="Consultando configuração do Pix...";
+  try{
+    const token=await user.getIdToken();
+    const r=await fetch("https://sensi-cavala-bo-production.up.railway.app/api/admin/pix/status",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error("HTTP "+r.status);
+    const p=await r.json();
+    if(!autorizado||auth.currentUser?.uid!==user.uid)return;
+    status.textContent=(p.configurado?"✅ Chave Pix configurada — aprovação manual.":"⚠️ Chave Pix ainda não configurada.")+(p.vendas_pausadas?" Vendas pausadas.":" Vendas habilitadas.");
+  }catch(e){status.textContent="Não foi possível verificar o Pix agora. Tente novamente.";}
+}
+el("atualizarPix").onclick=carregarPixStatus;
 
 let capaAtual="";let capaPendente=false;const capaInput=el("capaProduto");capaInput.onchange=async()=>{const f=capaInput.files[0];if(!f)return;capaPendente=true;try{if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>5000000)throw Error("Imagem inválida ou maior que 5 MB");const bitmap=await createImageBitmap(f);const c=document.createElement("canvas");c.width=320;c.height=320;const ctx=c.getContext("2d");ctx.fillStyle="#141414";ctx.fillRect(0,0,320,320);const scale=Math.min(320/bitmap.width,320/bitmap.height);ctx.drawImage(bitmap,(320-bitmap.width*scale)/2,(320-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale);bitmap.close();capaAtual=c.toDataURL("image/jpeg",.8);el("capaPreview").src=capaAtual;}catch(e){aviso("Não foi possível preparar a capa: "+e.message);}finally{capaPendente=false;capaInput.value="";}};function limparProduto() {
   arquivoAtual="";el("arquivoPrivado").value="";el("arquivoStatus").textContent="Arquivo privado: até 10 MB.";
