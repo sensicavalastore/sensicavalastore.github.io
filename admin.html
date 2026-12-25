@@ -166,7 +166,7 @@ input, textarea, button { font-size:16px; min-height:44px; }
 </section>
 
 <section class="card aba" id="pedidos" hidden>
-<h2>Gerenciar pedidos</h2><h3>Teste de entrega de PDF</h3><p>Exclusivo para administradores. Cria e aprova uma compra fictícia, verifica o bloqueio antes da aprovação e compara o PDF baixado com o original. Não envia Pix nem abre vendas.</p><button id="testarEntregaPdf" class="secundario">EXECUTAR TESTE DE PDF</button><p id="resultadoTestePdf" aria-live="polite"></p><div id="downloadTestePdf"></div><h3>Pedidos reais — confirmação manual</h3><p>Confirme somente após verificar o recebimento do Pix. Durante testes, não receba dinheiro.</p><div id="listaPedidosReais" aria-live="polite"></div><button id="atualizarReais" class="secundario">Atualizar pedidos reais</button>
+<h2>Gerenciar pedidos</h2><h3>Teste de entrega de PDF</h3><p>Exclusivo para administradores. Cria e aprova uma compra fictícia, verifica o bloqueio antes da aprovação e compara o PDF baixado com o original. Não envia Pix nem abre vendas.</p><button id="testarEntregaPdf" class="secundario">EXECUTAR TESTE DE PDF</button><p id="resultadoTestePdf" aria-live="polite"></p><div id="downloadTestePdf"></div><h3>Teste de notificação do Discord</h3><p>Envia um aviso claramente marcado como teste ao canal privado de pedidos e ao Discord vinculado à sua conta. Usa sua última compra fictícia aprovada.</p><button id="testarDiscord" class="secundario">TESTAR NOTIFICAÇÃO DISCORD</button><p id="resultadoTesteDiscord" aria-live="polite"></p><h3>Pedidos reais — confirmação manual</h3><p>Confirme somente após verificar o recebimento do Pix. Durante testes, não receba dinheiro.</p><div id="listaPedidosReais" aria-live="polite"></div><button id="atualizarReais" class="secundario">Atualizar pedidos reais</button>
 <div id="listaPedidos"></div>
 <h3>Pedidos de demonstração do Discord</h3><p><small>Dados de teste do PostgreSQL. Não representam pagamentos.</small></p><div id="listaPedidosDemo" aria-live="polite">Aguardando consulta.</div><button id="atualizarDemo" class="secundario">Atualizar pedidos de teste</button>
 </section>
@@ -630,6 +630,17 @@ async function carregarPedidosReais(){
  }catch(e){lista.textContent="Falha ao consultar pedidos: "+e.message;}
 }
 el("atualizarReais").onclick=carregarPedidosReais;
+el("testarDiscord").onclick=async()=>{
+ if(!autorizado||!auth.currentUser)return;
+ const b=el("testarDiscord"), status=el("resultadoTesteDiscord");b.disabled=true;status.textContent="Enviando notificações fictícias...";
+ try{
+  const token=await auth.currentUser.getIdToken(true);
+  const r=await fetch("https://sensi-cavala-bo-production.up.railway.app/api/admin/pedidos/teste-discord",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(45000)});
+  const d=await r.json();
+  if(!r.ok){if(d.error==="no_approved_test")throw Error("Execute primeiro o teste de PDF.");if(d.error==="test_cooldown")throw Error("Aguarde um minuto antes de repetir.");throw Error("HTTP "+r.status);}
+  status.textContent="Canal de pedidos: "+(d.canal==="enviado"?"✅ enviado":"❌ falhou")+" | DM do cliente: "+(d.dm==="enviado"?"✅ enviada":d.dm==="nao_vinculado"?"⚠️ Discord não vinculado":"❌ falhou")+". Nenhuma cobrança.";
+ }catch(e){status.textContent="Teste interrompido: "+e.message;}finally{b.disabled=false;}
+};
 let testePdfUrl="";
 el("testarEntregaPdf").onclick=async()=>{
  if(!autorizado||!auth.currentUser)return;
