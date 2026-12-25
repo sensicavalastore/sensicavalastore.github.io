@@ -667,12 +667,12 @@ async function carregarCompras(){
  const r=await fetch(api+'minhas-compras',{headers:{Authorization:'Bearer '+await user.getIdToken()}});
  if(!r.ok)throw Error('compras');
  const d=await r.json();if(auth.currentUser?.uid!==user.uid)return;
- status.textContent=d.pedidos.length?'Produtos de teste aprovados':'Nenhum produto de teste aprovado.';
+ status.textContent=d.pedidos.length?'Produtos aprovados':'Nenhum produto aprovado.';
  for(const p of d.pedidos){
  const item=document.createElement('div');item.style.cssText='padding:12px;border:1px solid #633038;border-radius:8px;margin-top:8px';
- const nome=document.createElement('p');nome.textContent=p.produto+' • Compra aprovada';item.append(nome);
+ const nome=document.createElement('p');nome.textContent=p.produto+(p.teste?' • Teste aprovado (sem pagamento)':' • Compra aprovada');item.append(nome);
  const b=document.createElement('button');b.textContent='⬇ BAIXAR ARQUIVO';b.type='button';b.style.cssText='background:#c91b32;color:white;padding:12px;border:0;border-radius:8px;width:100%';item.append(b);
- b.onclick=async()=>{b.disabled=true;try{if(auth.currentUser?.uid!==user.uid)throw Error('login');const res=await fetch(api+'download',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});if(!res.ok)throw Error('download');const url=URL.createObjectURL(await res.blob());const link=document.createElement('a');link.href=url;link.download='Sensi_Cavala_Teste.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){alert('Não foi possível baixar. Verifique o pedido e tente novamente.');}finally{b.disabled=false;}};
+ b.onclick=async()=>{b.disabled=true;try{if(auth.currentUser?.uid!==user.uid)throw Error('login');const res=await fetch(api+'download',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({id:p.id})});if(!res.ok)throw Error('download');const url=URL.createObjectURL(await res.blob());const link=document.createElement('a');link.href=url;link.download='Sensi_Cavala_'+(String(p.produto).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,70)||'Produto')+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){alert('Não foi possível baixar. Verifique o pedido e tente novamente.');}finally{b.disabled=false;}};
  comprasBox.append(item);
  }
  }catch(e){status.textContent='Não foi possível consultar as compras.';}
@@ -745,6 +745,7 @@ function mostrarProdutos(snapshot) {
   snapshot.forEach(documento => {
 
     const produto = documento.data();
+    if(produto.testeEntrega===true)return;
 
     const card = document.createElement("article");
     card.className = "card";
